@@ -1,5 +1,6 @@
 package com.sagnik.imdbplay
 
+import android.annotation.SuppressLint
 import android.app.PictureInPictureParams
 import android.content.pm.ActivityInfo
 import android.os.Build
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -150,6 +152,29 @@ class MainActivity:ComponentActivity(){
 @Composable private fun CatalogueScreen(title:String,sections:List<Pair<String,String>>,type:String,open:(TitleItem)->Unit){var chosen by remember{mutableIntStateOf(0)};var items by remember{mutableStateOf(emptyList<TitleItem>())};var page by remember{mutableIntStateOf(1)};var loading by remember{mutableStateOf(false)}
     LaunchedEffect(chosen,page){loading=true;runCatching{Tmdb.list(sections[chosen].second,mapOf("page" to page.toString()),type)}.onSuccess{items=if(page==1)it else items+it};loading=false}
     Column(Modifier.fillMaxSize()){Text(title,Modifier.padding(horizontal=18.dp,vertical=8.dp),fontSize=25.sp,fontWeight=FontWeight.Bold);ScrollChips(sections.map{it.first},chosen){chosen=it;page=1};if(loading&&items.isEmpty())LinearProgressIndicator(Modifier.fillMaxWidth(),color=Brand);LazyVerticalGrid(GridCells.Fixed(3),Modifier.fillMaxSize().padding(horizontal=8.dp),contentPadding=PaddingValues(bottom=20.dp)){items(items){item->Poster(item,Modifier.padding(5.dp)){open(item)}};item{TextButton(onClick={page++}){Text("Load more",color=Brand)}}} }
+}
+@Composable private fun BollywoodScreen(open:(TitleItem)->Unit){
+    val categories=listOf("Popular","Top Rated","Now Playing","Upcoming")
+    val sortOrders=listOf("popularity.desc","vote_average.desc","primary_release_date.desc","primary_release_date.asc")
+    var chosen by remember{mutableIntStateOf(0)}
+    var items by remember{mutableStateOf(emptyList<TitleItem>())}
+    var page by remember{mutableIntStateOf(1)}
+    var loading by remember{mutableStateOf(false)}
+    LaunchedEffect(chosen,page){
+        loading=true
+        runCatching{Tmdb.list("/discover/movie",mapOf("with_origin_country" to "IN","with_original_language" to "hi","sort_by" to sortOrders[chosen],"page" to page.toString()))}
+            .onSuccess{items=if(page==1)it else items+it}
+        loading=false
+    }
+    Column(Modifier.fillMaxSize()){
+        Text("Bollywood",Modifier.padding(horizontal=18.dp,vertical=8.dp),fontSize=25.sp,fontWeight=FontWeight.Bold)
+        ScrollChips(categories,chosen){chosen=it;page=1}
+        if(loading&&items.isEmpty())LinearProgressIndicator(Modifier.fillMaxWidth(),color=Brand)
+        LazyVerticalGrid(GridCells.Fixed(3),Modifier.fillMaxSize().padding(horizontal=8.dp),contentPadding=PaddingValues(bottom=20.dp)){
+            items(items){item->Poster(item,Modifier.padding(5.dp)){open(item)}}
+            item{TextButton(onClick={page++}){Text("Load more",color=Brand)}}
+        }
+    }
 }
 @Composable private fun PlatformsScreen(open:(TitleItem)->Unit){val platforms=listOf(Triple("Netflix",8,"New releases, originals and the most watched shows on Netflix."),Triple("Amazon Prime Video",119,"Prime Video originals, Hindi films and worldwide series."),Triple("JioHotstar",2336,"Hotstar specials, Disney and Marvel titles, JioCinema shows and Indian serials."),Triple("ZEE5",232,"ZEE5 originals, Hindi cinema and regional favourites."),Triple("SonyLIV",237,"SonyLIV originals, dramas and classic Indian television."),Triple("Apple TV Plus",350,"Apple TV Plus originals and award winning drama."),Triple("Aha",532,"Telugu and Tamil films and originals on Aha."),Triple("Sun NXT",309,"South Indian cinema across Tamil, Telugu, Malayalam and Kannada."),Triple("Lionsgate Play",561,"Hollywood films and series on Lionsgate Play."));var selected by remember{mutableIntStateOf(-1)};var items by remember{mutableStateOf(emptyList<TitleItem>())};var kind by remember{mutableStateOf("movie")};var page by remember{mutableIntStateOf(1)};LaunchedEffect(selected,kind,page){if(selected>=0)runCatching{Tmdb.get("/discover/$kind",mapOf("with_watch_providers" to platforms[selected].second.toString(),"watch_region" to "IN","sort_by" to "popularity.desc","page" to page.toString())).optJSONArray("results").toItems(kind)}.onSuccess{items=if(page==1)it else items+it}}
 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)){Text(if(selected<0)"Watch by platform" else platforms[selected].first,fontSize=25.sp,fontWeight=FontWeight.Bold);Text(if(selected<0)"Pick a platform to see what is new on it, the most watched titles, and Hindi plus South Indian picks. Everything plays free in HD on IMDB Play." else platforms[selected].third,color=Muted);Spacer(Modifier.height(14.dp));if(selected<0)platforms.forEachIndexed{i,p->Card(Modifier.fillMaxWidth().padding(vertical=5.dp).clickable{selected=i;items=emptyList();page=1},colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(16.dp)){Text(p.first,fontWeight=FontWeight.Bold,color=Brand);Text(p.third,fontSize=12.sp,color=Muted)}}}else{TextButton(onClick={selected=-1;items=emptyList()}){Text("← All platforms",color=Brand)};ScrollChips(listOf("Movies","TV Shows"),if(kind=="movie")0 else 1){kind=if(it==0)"movie" else "tv";page=1};LazyVerticalGrid(GridCells.Fixed(3),Modifier.heightIn(min=180.dp,max=1200.dp),contentPadding=PaddingValues(4.dp)){items(items){Poster(it,Modifier.padding(5.dp)){open(it)}};item{TextButton(onClick={page++}){Text("Load more",color=Brand)}}}}}}
