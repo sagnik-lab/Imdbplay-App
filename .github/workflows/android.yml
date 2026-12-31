@@ -52,12 +52,17 @@ jobs:
         with:
           gradle-version: "8.14.3"
 
-      - uses: android-actions/setup-android@v3
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v3
+        with:
+          # The action's default package list includes the retired "tools"
+          # package, which is no longer present in current SDK repositories.
+          packages: platform-tools
 
-      - name: Install Android SDK
+      - name: Install Android SDK platform and build tools
         run: |
           yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "platform-tools"
 
       - name: Decode signing keystore
         env:
