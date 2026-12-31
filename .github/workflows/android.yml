@@ -68,17 +68,16 @@ jobs:
             "84831b9409646a918e30573bab4c9c91346d8abd" \
             > "$ANDROID_HOME/licenses/android-sdk-preview-license"
 
-      - name: Install Android 17 SDK packages
+      - name: Install Android 16 SDK packages
         run: |
           set -euo pipefail
-          # API 37 packages use the versioned platform identifier android-37.0,
-          # not the older platforms;android-37 form.
+          
           sdkmanager --install \
             "platform-tools" \
-            "platforms;android-37.0" \
-            "build-tools;37.0.0"
-          test -d "$ANDROID_HOME/platforms/android-37.0"
-          test -x "$ANDROID_HOME/build-tools/37.0.0/apksigner"
+            "platforms;android-36" \
+            "build-tools;36.0.0"
+          test -d "$ANDROID_HOME/platforms/android-36"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
 
       - name: Decode signing keystore
         env:
@@ -105,14 +104,14 @@ jobs:
             -PappVersionName="${{ inputs.version_name }}" \
             -PappVersionCode="${{ inputs.version_code }}"
           mkdir -p dist
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign \
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
             --ks "$KEYSTORE_FILE" \
             --ks-pass "env:KEYSTORE_PASSWORD" \
             --ks-key-alias "$KEY_ALIAS" \
             --key-pass "env:KEY_PASSWORD" \
             --out "dist/IMDBPlay-${{ inputs.version_name }}.apk" \
             app/build/outputs/apk/release/app-release-unsigned.apk
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "dist/IMDBPlay-${{ inputs.version_name }}.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "dist/IMDBPlay-${{ inputs.version_name }}.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
