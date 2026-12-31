@@ -68,22 +68,17 @@ jobs:
             "84831b9409646a918e30573bab4c9c91346d8abd" \
             > "$ANDROID_HOME/licenses/android-sdk-preview-license"
 
-      - name: Resolve and install Android 17 SDK packages
+      - name: Install Android 17 SDK packages
         run: |
-          sdkmanager --list_installed
-          sdkmanager --install "platform-tools"
-          PLATFORM_PKG="$(sdkmanager --list 2>/dev/null | sed -n 's/^[[:space:]]*platforms;android-37[[:space:]]*|.*/platforms;android-37/p' | head -n 1)"
-          BUILD_TOOLS_PKG="$(sdkmanager --list 2>/dev/null | sed -n 's/^[[:space:]]*build-tools;37\.[0-9.]*[[:space:]]*|.*/\0/p' | sed 's/[[:space:]]*|.*//' | sort -V | tail -n 1)"
-          if [ -z "$PLATFORM_PKG" ]; then
-            echo "Android API 37 platform is not available in the configured SDK repository." >&2
-            sdkmanager --list | tail -n 80
-            exit 1
-          fi
-          if [ -z "$BUILD_TOOLS_PKG" ]; then
-            BUILD_TOOLS_PKG="build-tools;37.0.0"
-          fi
-          echo "Installing $PLATFORM_PKG and $BUILD_TOOLS_PKG"
-          sdkmanager --install "$PLATFORM_PKG" "$BUILD_TOOLS_PKG"
+          set -euo pipefail
+          # API 37 packages use the versioned platform identifier android-37.0,
+          # not the older platforms;android-37 form.
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-37.0" \
+            "build-tools;37.0.0"
+          test -d "$ANDROID_HOME/platforms/android-37.0"
+          test -x "$ANDROID_HOME/build-tools/37.0.0/apksigner"
 
       - name: Decode signing keystore
         env:
