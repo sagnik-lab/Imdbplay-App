@@ -105,7 +105,13 @@ jobs:
             -PappVersionName="${{ inputs.version_name }}" \
             -PappVersionCode="${{ inputs.version_code }}"
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/IMDBPlay-${{ inputs.version_name }}.apk"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign \
+            --ks "$KEYSTORE_FILE" \
+            --ks-pass "env:KEYSTORE_PASSWORD" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --key-pass "env:KEY_PASSWORD" \
+            --out "dist/IMDBPlay-${{ inputs.version_name }}.apk" \
+            app/build/outputs/apk/release/app-release-unsigned.apk
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "dist/IMDBPlay-${{ inputs.version_name }}.apk"
 
       - name: Upload APK artifact
