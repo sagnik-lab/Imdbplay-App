@@ -94,6 +94,15 @@ jobs:
           test -s "$RUNNER_TEMP/imdbplay-release.jks"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/imdbplay-release.jks" >> "$GITHUB_ENV"
 
+
+                - name: Check keystore aliases
+        env:
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          keytool -list \
+            -keystore "$KEYSTORE_FILE" \
+            -storepass "$STORE_PASSWORD"
+
       - name: Build signed universal APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
