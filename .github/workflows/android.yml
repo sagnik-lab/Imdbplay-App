@@ -1,125 +1,27 @@
-name: Build and Release IMDBPlay Android
-
+name: Build IMDbPlay Android
 on:
   workflow_dispatch:
-    inputs:
-      version_name:
-        description: Android versionName
-        required: true
-        default: 0.0.0
-        type: string
-      version_code:
-        description: Android versionCode
-        required: true
-        default: "1"
-        type: string
-
 permissions:
-  contents: write
-
+  contents: read
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
     steps:
-      # GitHub repository uses SHA-256 object IDs. actions/checkout currently
-      # initializes SHA-1, so initialize the workspace with the matching format.
-      - name: Checkout SHA-256 repository
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git init --object-format=sha256 .
-          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w 0)"
-          git -c http.extraheader="AUTHORIZATION: basic $AUTH_HEADER" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git checkout --detach FETCH_HEAD
-          git rev-parse --show-object-format
-          test "$(git rev-parse --show-object-format)" = "sha256"
-
-      - name: Validate version
-        env:
-          VERSION_NAME: ${{ inputs.version_name }}
-          VERSION_CODE: ${{ inputs.version_code }}
-        run: |
-          [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "Invalid version name"; exit 1; }
-          [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid version code"; exit 1; }
-
+      - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
-
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.14.3"
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+          gradle-version: '8.13'
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --no-daemon
+      - name: Copy APK to repository root
+        run: cp app/build/outputs/apk/debug/app-debug.apk IMDbPlay.apk
+      - uses: actions/upload-artifact@v4
         with:
-          packages: ""
-
-      - name: Accept Android SDK licenses
-        run: |
-          mkdir -p "$ANDROID_HOME/licenses"
-          printf '%s\n' \
-            "24333f8a63b6825ea9c5514f83c2829b004d1fee" \
-            "d56f5187479451eabf01fb78af6dfcb131a6481e" \
-            > "$ANDROID_HOME/licenses/android-sdk-license"
-          printf '%s\n' \
-            "84831b9409646a918e30573bab4c9c91346d8abd" \
-            > "$ANDROID_HOME/licenses/android-sdk-preview-license"
-
-      - name: Install Android 17 SDK packages
-        run: |
-          set -euo pipefail
-          # API 37 packages use the versioned platform identifier android-37.0,
-          # not the older platforms;android-37 form.
-          sdkmanager --install \
-            "platform-tools" \
-            "platforms;android-37.0" \
-            "build-tools;37.0.0"
-          test -d "$ANDROID_HOME/platforms/android-37.0"
-          test -x "$ANDROID_HOME/build-tools/37.0.0/apksigner"
-
-      - name: Decode signing keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          for key in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
-            if [ -z "${!key}" ]; then echo "Missing repository secret: $key"; exit 1; fi
-          done
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/imdbplay-release.jks"
-          test -s "$RUNNER_TEMP/imdbplay-release.jks"
-          echo "KEYSTORE_FILE=$RUNNER_TEMP/imdbplay-release.jks" >> "$GITHUB_ENV"
-
-
-      - name: Build signed universal APK
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          gradle --no-daemon clean assembleRelease \
-            -PappVersionName="${{ inputs.version_name }}" \
-            -PappVersionCode="${{ inputs.version_code }}"
-          mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/IMDBPlay-${{ inputs.version_name }}.apk"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "dist/IMDBPlay-${{ inputs.version_name }}.apk"
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: IMDBPlay-${{ inputs.version_name }}
-          path: dist/IMDBPlay-${{ inputs.version_name }}.apk
+          name: IMDbPlay-Android
+          path: IMDbPlay.apk
           if-no-files-found: error
-          retention-days: 30
-
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ inputs.version_name }}
-          name: IMDBPlay ${{ inputs.version_name }}
-          generate_release_notes: true
-          files: dist/IMDBPlay-${{ inputs.version_name }}.apk

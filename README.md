@@ -1,52 +1,35 @@
-# IMDBPlay for Android
+# IMDbPlay — Native Android
 
-A native Android client for IMDbPlay, built with Kotlin, Jetpack Compose and Material 3. Catalogue metadata and artwork come from TMDB. App navigation and content screens are native; an Android WebView is reserved for Vidbolt playback.
+A native Kotlin/Jetpack Compose Android recreation of the supplied IMDbPlay website. The catalogue, detail metadata, search, genres, images and provider discovery are fetched from the same TMDB v3 API and use the same public TMDB key found in the supplied website bundle. Request and DMCA forms write to the same Firebase project/Firestore collections used by the site.
 
-## Project details
-- App name: IMDBPlay
-- Application ID: com.sagnik.imdbplay
-- Minimum Android: Android 6.0 (API 23)
-- Compile SDK / target SDK: Android 17 (API 37)
-- Language: Kotlin
-- UI: Jetpack Compose + Material 3
-- Playback provider: vidbolt.xyz only
-- Catalogue API: TMDB v3
-- DMCA and title requests: existing IMDbPlay Firebase / Firestore integration
+## Architecture
+- Kotlin + Jetpack Compose + Material 3; no website UI is loaded in a WebView.
+- TMDB REST: trending, popular, top-rated, now-playing, upcoming, TV, search/multi, genres, discover/provider, person and detail/credits endpoints.
+- Images: `https://image.tmdb.org/t/p/{size}{path}`.
+- Firebase Firestore REST: `requests` and `dmca_reports`.
+- Local saved list: Android SharedPreferences.
+- The only WebView is the VidBolt iframe player. The iframe origin is `https://vidbolt.xyz` and the app's playback URL is restricted to the VidBolt movie/TV routes.
 
-## Features
-- Home, movie, TV and Bollywood discovery
-- TMDB-powered search and title details
-- Posters, backdrops and title metadata
-- TV season and episode browsing
-- Vidbolt-only movie and TV playback
-- Watchlist
-- Title requests and support screens
-- DMCA report screen intended to preserve the website's existing submission behavior
+## VidBolt integration
+The player uses the documented iframe routes:
+- Movie: `https://vidbolt.xyz/movie/{tmdb_id}`
+- TV: `https://vidbolt.xyz/tv/{tmdb_id}/{season}/{episode}`
 
-## Native app approach
-Browsing, navigation, search, detail pages, TV season and episode browsing, and library screens use native Android UI. WebView is used only for the Vidbolt player.
+The iframe grants `autoplay`, `encrypted-media`, `picture-in-picture` and fullscreen. The Android Activity supports native Android PiP (API 26+) and the WebChromeClient handles fullscreen custom views. Player URL options use the documented `theme`, `autoPlay` and `landscape` parameters.
 
-## Build locally
-Open this repository in Android Studio, install Android SDK Platform 37, sync Gradle, and run the app configuration. With Gradle and the Android SDK configured, build a debug APK using:
+Documentation: https://vidbolt.pro/ (Embed, Customize, Playback events and Control sections). Note: PiP availability ultimately depends on Android WebView, the embedded VidBolt player, device firmware and playback stream; an iframe cannot guarantee PiP on every device.
 
-    gradle --no-daemon assembleDebug
+## Build
+Open this directory in Android Studio or run:
 
-The APK is generated at app/build/outputs/apk/debug/app-debug.apk.
+```bash
+gradle :app:assembleDebug
+```
 
-## GitHub Actions
-The workflow at .github/workflows/android.yml is manually triggered. Open Actions, select Build IMDBPlay Android, choose Run workflow, and select debug or release. The resulting APK is uploaded as the IMDBPlay-APK artifact. The release APK is currently unsigned; configure signing before distribution.
+A manually triggered GitHub Actions workflow is included at `.github/workflows/android.yml`; it places `IMDbPlay.apk` at the workflow artifact root.
 
-## DMCA behavior
-The Android DMCA implementation is intended to preserve the website's existing form and Firestore submission semantics, including its report fields, lookup and confirmation behavior, collection/document naming, status and timestamp behavior. No replacement DMCA workflow is introduced. Verify against the live website and Firestore rules before production use.
+## Source reference
+`reference/original-imdbplay-website-source.zip` is the exact supplied website bundle retained for route/content/backend auditing. It is not loaded by the Android app. Website text and route modules are minified production bundles, and the original site may change independently. Some site-only experiences and copy still require parity review; this project is a native implementation, not a guarantee that every web interaction has been exhaustively reproduced.
 
-## Configuration and security
-TMDB and Firebase client configuration is client-side configuration, not a substitute for backend authorization. Keep Firestore security rules restrictive. Never place service-account credentials or private server secrets in the Android app. Rotate credentials if they have been unintentionally exposed.
-
-## Compatibility and testing
-The project declares API 23 as its minimum and API 37 as its target. Android 10 compatibility is a priority, but compilation and runtime behavior still need verification on Android 10 and other supported versions. Android SDK Platform 37 is required for the configured build.
-
-## Project status
-This is an initial native implementation. Some website features and visual details may still need parity work. Test the app on target devices before release.
-
-## License
-See LICENSE.
+## Important configuration note
+The TMDB and Firebase keys are public client-side keys already present in the supplied website. Restrict them appropriately in their provider consoles. Firestore security rules must remain the authority for writes; never rely on a client-side key as access control.
