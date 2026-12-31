@@ -4,85 +4,64 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: Android versionName (for example 0.0.0)
+        description: Android versionName
         required: true
         default: 0.0.0
         type: string
       version_code:
-        description: Android versionCode (positive integer)
+        description: Android versionCode
         required: true
         default: "1"
         type: string
-      publish_release:
-        description: Build a signed APK and publish a GitHub Release
-        required: true
-        default: true
-        type: boolean
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Validate version inputs
+      - name: Validate version
         env:
           VERSION_NAME: ${{ inputs.version_name }}
           VERSION_CODE: ${{ inputs.version_code }}
         run: |
-          if [[ ! "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
-            echo "Use a version such as 0.0.0" >&2
-            exit 1
-          fi
-          if [[ ! "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
-            echo "versionCode must be a positive integer" >&2
-            exit 1
-          fi
+          [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "Invalid version name"; exit 1; }
+          [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid version code"; exit 1; }
 
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.14.3'
+          gradle-version: "8.14.3"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v3
 
-      - name: Install Android 17 SDK
+      - name: Install Android SDK
         run: |
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platforms;android-37" "build-tools;37.0.0" "platform-tools"
 
-      - name: Validate signing secrets and decode keystore
-        if: ${{ inputs.publish_release }}
+      - name: Decode signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
-            if [ -z "${!name}" ]; then
-              echo "Missing required repository secret: $name (see README)" >&2
-              exit 1
-            fi
+          for key in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!key}" ]; then echo "Missing repository secret: $key"; exit 1; fi
           done
-          mkdir -p "$RUNNER_TEMP/signing"
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/release.keystore"
-          test -s "$RUNNER_TEMP/signing/release.keystore"
-          echo "KEYSTORE_FILE=$RUNNER_TEMP/signing/release.keystore" >> "$GITHUB_ENV"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/imdbplay-release.jks"
+          test -s "$RUNNER_TEMP/imdbplay-release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/imdbplay-release.jks" >> "$GITHUB_ENV"
 
-      - name: Build signed universal release APK
-        if: ${{ inputs.publish_release }}
+      - name: Build signed universal APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -95,25 +74,15 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "dist/IMDBPlay-${{ inputs.version_name }}.apk"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "dist/IMDBPlay-${{ inputs.version_name }}.apk"
 
-      - name: Build debug APK (when release publishing is disabled)
-        if: ${{ !inputs.publish_release }}
-        run: |
-          gradle --no-daemon clean assembleDebug \
-            -PappVersionName="${{ inputs.version_name }}" \
-            -PappVersionCode="${{ inputs.version_code }}"
-          mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/IMDBPlay-${{ inputs.version_name }}-debug.apk"
-
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: IMDBPlay-${{ inputs.version_name }}
-          path: dist/*.apk
+          path: dist/IMDBPlay-${{ inputs.version_name }}.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish GitHub Release
-        if: ${{ inputs.publish_release }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ inputs.version_name }}
