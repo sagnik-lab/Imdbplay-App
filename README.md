@@ -8,10 +8,10 @@ A native Kotlin/Jetpack Compose Android recreation of the supplied IMDbPlay webs
 - Images: `https://image.tmdb.org/t/p/{size}{path}`.
 - Firebase Firestore REST: `requests` and `dmca_reports`.
 - Local saved list: Android SharedPreferences.
-- The only WebView is the VidBolt iframe player. The iframe origin is `https://vidbolt.xyz` and the app's playback URL is restricted to the VidBolt movie/TV routes.
+- The website itself is never embedded: all navigation, catalogue, search, detail, saved-list, forms and UI are native Compose/Material 3. A small embedded Android WebView is used only as the playback surface for the third-party VidBolt iframe, because the provider exposes an iframe player rather than a native Android playback SDK. The iframe origin is `https://vidbolt.xyz` and navigation is restricted to VidBolt.
 
 ## VidBolt integration
-The player uses the documented iframe routes:
+Playback is expanded inline inside the native title-detail screen, directly beneath the synopsis; it does not navigate to a separate playback screen. The player uses the documented iframe routes:
 - Movie: `https://vidbolt.xyz/movie/{tmdb_id}`
 - TV: `https://vidbolt.xyz/tv/{tmdb_id}/{season}/{episode}`
 
@@ -33,3 +33,8 @@ A manually triggered GitHub Actions workflow is included at `.github/workflows/a
 
 ## Important configuration note
 The TMDB and Firebase keys are public client-side keys already present in the supplied website. Restrict them appropriately in their provider consoles. Firestore security rules must remain the authority for writes; never rely on a client-side key as access control.
+
+
+## UI polish and launcher
+- Dark Material 3 visual system with warm gold brand accents, rounded poster surfaces, cinematic backdrop treatment, animated inline player reveal/collapse and adaptive launcher icon sourced from the supplied `favicon.ico`.
+- Player stays inside the title details screen. Back closes the player first, then returns from the detail screen.

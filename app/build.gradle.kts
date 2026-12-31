@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val appVersionCode = providers.gradleProperty("appVersionCode").orElse("2").get().toInt()
+val appVersionName = providers.gradleProperty("appVersionName").orElse("2.0.0").get()
+
 android {
     namespace = "com.sagnik.imdbplay"
     compileSdk = 36
@@ -11,8 +14,8 @@ android {
         applicationId = "com.sagnik.imdbplay"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -29,6 +32,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
     implementation("androidx.compose.ui:ui:1.9.3")
+    implementation("androidx.compose.animation:animation:1.9.3")
     implementation("androidx.compose.ui:ui-tooling-preview:1.9.3")
     implementation("androidx.compose.material3:material3:1.4.0")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
