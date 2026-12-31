@@ -52,17 +52,38 @@ jobs:
         with:
           gradle-version: "8.14.3"
 
-      - name: Set up Android SDK command-line tools
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          # The action's default package list includes the retired "tools"
-          # package, which is no longer present in current SDK repositories.
-          packages: platform-tools
+          packages: ""
 
-      - name: Install Android SDK platform and build tools
+      - name: Accept Android SDK licenses
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+          mkdir -p "$ANDROID_HOME/licenses"
+          printf '%s\n' \
+            "24333f8a63b6825ea9c5514f83c2829b004d1fee" \
+            "d56f5187479451eabf01fb78af6dfcb131a6481e" \
+            > "$ANDROID_HOME/licenses/android-sdk-license"
+          printf '%s\n' \
+            "84831b9409646a918e30573bab4c9c91346d8abd" \
+            > "$ANDROID_HOME/licenses/android-sdk-preview-license"
+
+      - name: Resolve and install Android 17 SDK packages
+        run: |
+          sdkmanager --list_installed
+          sdkmanager --install "platform-tools"
+          PLATFORM_PKG="$(sdkmanager --list 2>/dev/null | sed -n 's/^[[:space:]]*platforms;android-37[[:space:]]*|.*/platforms;android-37/p' | head -n 1)"
+          BUILD_TOOLS_PKG="$(sdkmanager --list 2>/dev/null | sed -n 's/^[[:space:]]*build-tools;37\.[0-9.]*[[:space:]]*|.*/\0/p' | sed 's/[[:space:]]*|.*//' | sort -V | tail -n 1)"
+          if [ -z "$PLATFORM_PKG" ]; then
+            echo "Android API 37 platform is not available in the configured SDK repository." >&2
+            sdkmanager --list | tail -n 80
+            exit 1
+          fi
+          if [ -z "$BUILD_TOOLS_PKG" ]; then
+            BUILD_TOOLS_PKG="build-tools;37.0.0"
+          fi
+          echo "Installing $PLATFORM_PKG and $BUILD_TOOLS_PKG"
+          sdkmanager --install "$PLATFORM_PKG" "$BUILD_TOOLS_PKG"
 
       - name: Decode signing keystore
         env:
